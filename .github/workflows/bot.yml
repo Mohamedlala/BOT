@@ -11,12 +11,12 @@ jobs:
     steps:
       - name: Setup Environment
         run: |
-          sudo apt update && sudo apt install -y xvfb
+          sudo apt update && sudo apt install -y xvfb unzip
           pip install portablemc
           mkdir -p ~/.minecraft/mods
-          wget -O mods.tar.gz "https://files.catbox.moe/keuigu.gz"
-          tar -xzf mods.tar.gz -C ~/.minecraft/mods
-          rm mods.tar.gz
+          wget -O mods.zip "https://files.catbox.moe/grbja7.zip"
+          unzip -o mods.zip -d ~/.minecraft/mods
+          rm mods.zip
           if [ -d ~/.minecraft/mods/mods ]; then mv ~/.minecraft/mods/mods/* ~/.minecraft/mods/ && rm -rf ~/.minecraft/mods/mods; fi
 
       - name: Wake Server & Stay AFK
