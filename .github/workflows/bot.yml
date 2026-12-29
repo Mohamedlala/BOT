@@ -3,10 +3,8 @@ name: Minecraft AFK Bot
 on:
   workflow_dispatch:
   schedule:
-    # يشتغل تلقائياً كل 5 ساعات عشان يلحق يبدّل مع الجلسة اللي قبلها بدون انقطاع
     - cron: '0 */5 * * *'
 
-# يمنع تشغيل بوتين مع بعض في نفس الوقت عشان السيرفر ميطردش البوت القديم
 concurrency:
   group: minecraft-afk-bot
   cancel-in-progress: true
@@ -14,7 +12,6 @@ concurrency:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    # 330 دقيقة (5 ساعات ونصف) لتجنب الإيقاف المفاجئ من GitHub
     timeout-minutes: 330
 
     steps:
@@ -23,29 +20,22 @@ jobs:
           sudo apt-get update && sudo apt-get install -y xvfb unzip curl
           pip install portablemc
           mkdir -p ~/.minecraft/mods
-          # تحميل ملف المودات مع إعادة المحاولة تلقائياً لو حصل بطء في الشبكة
-          curl -L --retry 3 --retry-delay 5 -o mods.zip "https://catbox.moe"
+          curl -L --retry 3 --retry-delay 5 -o mods.zip "https://files.catbox.moe/grbja7.zip"
           unzip -o mods.zip -d ~/.minecraft/mods
           rm -f mods.zip
-          # التأكد إن المودات مش جوه مجلد فرعي زيادة
           if [ -d ~/.minecraft/mods/mods ]; then
             mv ~/.minecraft/mods/mods/* ~/.minecraft/mods/ && rm -rf ~/.minecraft/mods/mods
           fi
 
       - name: Wake Server & Stay AFK
         run: |
-          # الخطوة 1: محاولة إيقاظ السيرفر لو كان مقفول
           echo "Waking up the server..."
-          timeout 90s xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-          
-          # انتظار دقيقتين ونصف عشان السيرفر يلحق يحمّل المودات ويفتح
+          timeout 90s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
           echo "Waiting 150 seconds for server to boot..."
-          sleep 150
-          
-          # الخطوة 2: حلقة البقاء المتواصل وإعادة الدخول التلقائي
+          sleep 210
           while true; do
             echo "Connecting bot to server..."
-            xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+            xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
             echo "Bot disconnected! Waiting 60 seconds before reconnecting..."
             sleep 60
           done
