@@ -14,14 +14,14 @@ jobs:
           sudo apt update && sudo apt install -y xvfb unzip
           pip install portablemc
           mkdir -p ~/.minecraft/mods
-          wget -O mods.zip "https://files.catbox.moe/grbja7.zip"
+          wget -O mods.zip "https://catbox.moe"
           unzip -o mods.zip -d ~/.minecraft/mods
           rm mods.zip
           if [ -d ~/.minecraft/mods/mods ]; then mv ~/.minecraft/mods/mods/* ~/.minecraft/mods/ && rm -rf ~/.minecraft/mods/mods; fi
 
       - name: Wake Server & Stay AFK
         run: |
-          timeout 45s xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+          timeout 90s xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
           sleep 150
           while true; do
             xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
