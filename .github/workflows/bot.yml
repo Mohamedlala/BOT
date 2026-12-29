@@ -21,6 +21,8 @@ jobs:
 
       - name: Wake Server & Stay AFK
         run: |
+          timeout 45s xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+          sleep 150
           while true; do
             xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
             sleep 20
