@@ -1,0 +1,27 @@
+name: Minecraft AFK Bot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */6 * * *'
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Setup Environment
+        run: |
+          sudo apt update && sudo apt install -y xvfb
+          pip install portablemc
+          mkdir -p ~/.minecraft/mods
+          wget -O mods.tar.gz "https://files.catbox.moe/keuigu.gz"
+          tar -xzf mods.tar.gz -C ~/.minecraft/mods
+          rm mods.tar.gz
+          if [ -d ~/.minecraft/mods/mods ]; then mv ~/.minecraft/mods/mods/* ~/.minecraft/mods/ && rm -rf ~/.minecraft/mods/mods; fi
+
+      - name: Wake Server & Stay AFK
+        run: |
+          while true; do
+            xvfb-run -a portablemc start -u AFK_Bot --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+            sleep 20
+          done
