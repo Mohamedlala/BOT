@@ -3,7 +3,7 @@ name: Minecraft AFK Bot
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 */5 * * *'
+    - cron: '0 */6 * * *'
 
 concurrency:
   group: minecraft-afk-bot
@@ -12,15 +12,15 @@ concurrency:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 350
 
     steps:
       - name: Setup Environment & Download Mods
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb unzip curl
-          pip install portablemc
+          sudo apt-get update && sudo apt-get install -y xvfb unzip curl psmisc
+          pip install --upgrade portablemc
           mkdir -p ~/.minecraft/mods
-          curl -L --retry 3 --retry-delay 5 -o mods.zip "https://files.catbox.moe/grbja7.zip"
+          curl -f -L --retry 3 --retry-delay 5 -o mods.zip "https://files.catbox.moe/grbja7.zip"
           unzip -o mods.zip -d ~/.minecraft/mods
           rm -f mods.zip
           if [ -d ~/.minecraft/mods/mods ]; then
@@ -31,11 +31,21 @@ jobs:
         run: |
           echo "Waking up the server..."
           timeout 90s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-          echo "Waiting 150 seconds for server to boot..."
+          echo "Waiting 210 seconds for server to boot..."
           sleep 210
-          while true; do
+          END_TIME=$((SECONDS + 20100))
+          while [ $SECONDS -lt $END_TIME ]; do
             echo "Connecting bot to server..."
-            xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-            echo "Bot disconnected! Waiting 60 seconds before reconnecting..."
-            sleep 60
+            pkill -f "xvfb-run" || true
+            timeout 20100s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+            if [ $SECONDS -lt $END_TIME ]; then
+              echo "Bot disconnected! Waiting 60 seconds before reconnecting..."
+              sleep 60
+            fi
           done
+          echo "Session finished cleanly."
+
+      - name: Force Clean Stop
+        if: always()
+        run: |
+          killall -9 java Xvfb || true
