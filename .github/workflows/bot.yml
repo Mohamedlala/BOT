@@ -31,19 +31,19 @@ jobs:
         run: |
           echo "Waking up the server..."
           timeout 90s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-          echo "Waiting 60 seconds before checking..."
-          sleep 60
-          END_TIME=$((SECONDS + 20250))
+          echo "Waiting 25 seconds before checking..."
+          sleep 25
+          END_TIME=$((SECONDS + 20280))
           while [ $SECONDS -lt $END_TIME ]; do
             if nc -z -w 5 fa7lblock.mcsh.gg 25565 2>/dev/null; then
               echo "Server is online! Connecting bot..."
               pkill -f "xvfb-run" || true
               timeout $((END_TIME - SECONDS)) xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-              echo "Bot disconnected! Waiting 60 seconds..."
-              sleep 60
+              echo "Bot disconnected! Waiting 25 seconds..."
+              sleep 25
             else
-              echo "Server is offline! Checking again in 60 seconds..."
-              sleep 60
+              echo "Server is offline! Checking again in 25 seconds..."
+              sleep 25
             fi
           done
           echo "Session finished cleanly."
