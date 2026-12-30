@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Setup Environment & Download Mods
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb unzip curl psmisc
+          sudo apt-get update && sudo apt-get install -y xvfb unzip curl psmisc netcat-openbsd
           pip install --upgrade portablemc
           mkdir -p ~/.minecraft/mods
           curl -f -L --retry 3 --retry-delay 5 -o mods.zip "https://files.catbox.moe/grbja7.zip"
@@ -31,15 +31,18 @@ jobs:
         run: |
           echo "Waking up the server..."
           timeout 90s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-          echo "Waiting 210 seconds for server to boot..."
-          sleep 210
-          END_TIME=$((SECONDS + 20100))
+          echo "Waiting 60 seconds before checking..."
+          sleep 60
+          END_TIME=$((SECONDS + 20250))
           while [ $SECONDS -lt $END_TIME ]; do
-            echo "Connecting bot to server..."
-            pkill -f "xvfb-run" || true
-            timeout 20100s xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
-            if [ $SECONDS -lt $END_TIME ]; then
-              echo "Bot disconnected! Waiting 60 seconds before reconnecting..."
+            if nc -z -w 5 fa7lblock.mcsh.gg 25565 2>/dev/null; then
+              echo "Server is online! Connecting bot..."
+              pkill -f "xvfb-run" || true
+              timeout $((END_TIME - SECONDS)) xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 || true
+              echo "Bot disconnected! Waiting 60 seconds..."
+              sleep 60
+            else
+              echo "Server is offline! Checking again in 60 seconds..."
               sleep 60
             fi
           done
