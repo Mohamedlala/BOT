@@ -51,7 +51,7 @@ jobs:
             REMAINING=$((TARGET_DURATION - SECONDS))
             [ $REMAINING -le 0 ] && break
 
-            timeout $REMAINING xvfb-run -a portablemc start -u Faris_EL_3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 > bot.log 2>&1 &
+            timeout $REMAINING xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 > bot.log 2>&1 &
             BOT_PID=$!
             
             JOINED=0
