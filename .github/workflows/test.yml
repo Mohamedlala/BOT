@@ -1,4 +1,4 @@
-name: Minecraft AFK Bot
+name: MineCraft Bot
 
 on:
   workflow_dispatch:
