@@ -21,6 +21,53 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb unzip curl psmisc iproute2
           pip install --break-system-packages portablemc==5.0.6
+          cat > ~/mc.py <<'EOF'
+          import json, socket, struct, sys
+          HOST, PORT, NAME = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          def varint(n):
+              out = b""
+              while True:
+                  b, n = n & 0x7F, n >> 7
+                  out += bytes([b | (0x80 if n else 0)])
+                  if not n:
+                      return out
+          def text(t):
+              return varint(len(t.encode())) + t.encode()
+          def packet(data):
+              return varint(len(data)) + data
+          def read_varint(f):
+              n = 0
+              for i in range(5):
+                  b = f.read(1)[0]
+                  n |= (b & 0x7F) << (7 * i)
+                  if not b & 0x80:
+                      break
+              return n
+          def hello(host, state):
+              return packet(b"\x00" + varint(754) + text(host) + struct.pack(">H", PORT) + varint(state))
+          with socket.create_connection((HOST, PORT), timeout=5) as c:
+              f = c.makefile("rb")
+              if sys.argv[1] == "check":
+                  c.sendall(hello(HOST, 1) + packet(b"\x00"))
+                  read_varint(f); read_varint(f)
+                  info = json.loads(f.read(read_varint(f)))
+                  sys.exit(0 if "forgeData" in info else 1)
+              c.sendall(hello(HOST + "\0FML2\0", 2) + packet(b"\x00" + text(NAME)))
+              f.read(1)
+          EOF
+          # تحميل مكتبات Forge من مصادر بديلة لو موقع Forge رجع 404
+          for LIB in org/ow2/asm/asm/9.6/asm-9.6.jar org/ow2/asm/asm-commons/9.6/asm-commons-9.6.jar net/minecraftforge/eventbus/4.0.0/eventbus-4.0.0.jar org/apache/maven/maven-artifact/3.6.3/maven-artifact-3.6.3.jar org/spongepowered/mixin/0.8.4/mixin-0.8.4.jar; do
+            DEST="$HOME/.minecraft/libraries/$LIB"
+            mkdir -p "$(dirname "$DEST")"
+            for REPO in https://maven.creeperhost.net https://repo1.maven.org/maven2 https://repo.spongepowered.org/repository/maven-public https://maven.minecraftforge.net; do
+              if curl -f -s -L --retry 2 -o "$DEST" "$REPO/$LIB"; then
+                echo "OK: $LIB from $REPO"
+                break
+              fi
+              rm -f "$DEST"
+            done
+            [ -f "$DEST" ] || echo "MISSING: $LIB"
+          done
           mkdir -p ~/.minecraft/mods
           curl -f -L --retry 3 --retry-delay 5 -o mods.zip "https://files.catbox.moe/grbja7.zip"
           unzip -o mods.zip -d ~/.minecraft/mods
@@ -43,24 +90,44 @@ jobs:
           TARGET_DURATION=20100
           NOTIFIED=0
 
+          # يستنى لحد ما السيرفر يبقى جاهز (بحد أقصى 3 دقايق)
+          wait_server() {
+            local start=$SECONDS last_wake=-30
+            until python3 ~/mc.py check fa7lblock.mcsh.gg 25565 Faris_El3asab 2>/dev/null; do
+              if [ $((SECONDS - start)) -ge 180 ]; then
+                echo "Server not ready after 3 minutes, trying the game anyway"
+                return 0
+              fi
+              if [ $((SECONDS - last_wake)) -ge 30 ]; then
+                echo "Waiting for server..."
+                python3 ~/mc.py wake fa7lblock.mcsh.gg 25565 Faris_El3asab 2>/dev/null || true
+                last_wake=$SECONDS
+              fi
+              sleep 5
+            done
+            echo "Server is ready!"
+          }
+
           while [ $SECONDS -lt $TARGET_DURATION ]; do
             echo "Launching bot and connecting to server..."
             pkill -9 -f "xvfb-run|Xvfb|java" 2>/dev/null || true
             rm -f bot.log
+            wait_server
             
             REMAINING=$((TARGET_DURATION - SECONDS))
             [ $REMAINING -le 0 ] && break
 
-            timeout $REMAINING xvfb-run -a portablemc start -u Faris_El3asab --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 > bot.log 2>&1 &
+            timeout $REMAINING xvfb-run -a portablemc start -u Faris_El3asab --jvm-arg=-Xms1G,-Xmx3G --join-server fa7lblock.mcsh.gg --join-server-port 25565 forge:1.16.5 > bot.log 2>&1 &
             BOT_PID=$!
             
             JOINED=0
             DISCONNECT_REASON=""
             ATTEMPT_START=$SECONDS
+            CONNECT_AT=""
             
             while kill -0 $BOT_PID 2>/dev/null; do
               if [ $JOINED -eq 0 ] && grep -qiE "Loaded .* advancements|Total time to load game and open world" bot.log; then
-                if ! grep -qiE "Disconnected|Failed to connect|Internal Exception|Timed out|mismatched mod" bot.log; then
+                if ! sed -n '/Connecting to /,$p' bot.log | grep -qiE "Disconnected|Failed to connect|Internal Exception|Timed out|mismatched mod"; then
                   JOINED=1
                   JOIN_LINE=$(wc -l < bot.log)
                   echo "Bot joined immediately!"
@@ -88,14 +155,25 @@ jobs:
               fi
 
               # لو الاتصال فشل، ما نستناش 3 دقايق
-              if [ $JOINED -eq 0 ] && grep -qiE "Couldn't connect to server|Connection refused" bot.log; then
+              if [ $JOINED -eq 0 ] && sed -n '/Connecting to /,$p' bot.log | grep -qiE "Couldn't connect to server|Connection refused"; then
                 echo "Connection failed! Retrying now..."
                 kill -9 $BOT_PID 2>/dev/null || true
                 pkill -9 -f "xvfb-run|Xvfb|java" 2>/dev/null || true
                 break
               fi
 
-              if [ $JOINED -eq 0 ] && [ $((SECONDS - ATTEMPT_START)) -ge 180 ]; then
+              # لو السيرفر قفل الاتصال من غير رسالة في اللوج، نحاول تاني
+              if [ $JOINED -eq 0 ] && grep -q "Connecting to " bot.log; then
+                [ -n "$CONNECT_AT" ] || CONNECT_AT=$SECONDS
+                if [ $((SECONDS - CONNECT_AT)) -ge 30 ] && ! ss -tn state established | grep -q ":25565"; then
+                  echo "Server closed the connection before join! Retrying..."
+                  kill -9 $BOT_PID 2>/dev/null || true
+                  pkill -9 -f "xvfb-run|Xvfb|java" 2>/dev/null || true
+                  break
+                fi
+              fi
+
+              if [ $JOINED -eq 0 ] && [ $((SECONDS - ATTEMPT_START)) -ge 420 ]; then
                 echo "Server offline or still booting! Retrying in 5 seconds..."
                 kill -9 $BOT_PID 2>/dev/null || true
                 pkill -9 -f "xvfb-run|Xvfb|java" 2>/dev/null || true
@@ -117,7 +195,8 @@ jobs:
               else
                 echo "Server still closed... Waiting 5 seconds before next attempt..."
               fi
-              tail -n 50 bot.log || true
+              echo "Attempt ended: joined=$JOINED, after $((SECONDS - ATTEMPT_START)) seconds"
+              tail -n 150 bot.log || true
               sleep 5
             fi
           done
